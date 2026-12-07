@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call Check</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--line:#2b303b;--text:#e7e9ee;--muted:#98a1b0;--accent:#4f8cff;--good:#2fbf71;--warn:#f0b429;--bad:#ef5350;--rec:#e5484d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header p{margin:0;color:var(--muted)}
+main{display:grid;grid-template-columns:330px 1fr;gap:20px;padding:20px 24px;max-width:1400px;margin:auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:16px}}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+select,input[type=number]{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit}
+.check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;margin:6px 0}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+button{font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:7px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.rec{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:600;padding:10px 20px;font-size:15px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chips button{padding:4px 10px;font-size:12px}
+.chips button.on,.seg button.on{border-color:var(--accent);color:var(--accent)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.tiles{grid-template-columns:1fr}}
+.tile{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+.tile video{width:100%;height:100%;object-fit:contain;display:block}
+.tile .tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:4px;font-size:12px}
+.tile .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:20px}
+.mirror{transform:scaleX(-1)}
+.meter{position:relative;height:14px;background:var(--panel2);border-radius:7px;overflow:hidden;margin-top:12px}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--good) 0 65%,var(--warn) 65% 85%,var(--bad) 85%)}
+.meter .floor{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.8;left:0}
+.readouts{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.readouts b{font-weight:600}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
+.badge.good{color:var(--good);border-color:var(--good)}.badge.warn{color:var(--warn);border-color:var(--warn)}.badge.bad{color:var(--bad);border-color:var(--bad)}
+.recbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.progress{flex:1;min-width:160px;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--rec);transition:width .2s linear}
+.timer{font-variant-numeric:tabular-nums;font-size:15px;min-width:90px}
+.stats{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+.countdown{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-size:120px;font-weight:700;z-index:10}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.err{color:var(--bad);font-size:13px;margin-top:8px}
+#player{width:100%;max-height:70vh;background:#000;border-radius:8px;display:block}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.summary div{background:var(--panel2);border-radius:8px;padding:10px}
+.summary small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+</style>
+</head>
+<body>
+<header>
+  <h1>Call Check</h1>
+  <p>Record a short clip and hear/see yourself the way people on a Teams or Zoom call do.</p>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>Devices</h2>
+      <button class="primary" id="startBtn">Turn on camera &amp; mic</button>
+      <div class="err" id="err"></div>
+      <label for="cam">Camera</label>
+      <select id="cam"><option value="">Default camera</option></select>
+      <label for="mic">Microphone</label>
+      <select id="mic"><option value="">Default microphone</option></select>
+      <label for="spk">Playback speaker / headset</label>
+      <select id="spk"><option value="">System default</option></select>
+      <label for="res">Camera resolution</label>
+      <select id="res">
+        <option value="1080">1080p</option>
+        <option value="720" selected>720p</option>
+        <option value="480">480p</option>
+      </select>
+    </section>
+
+    <section class="card">
+      <h2>Call conditions</h2>
+      <label for="profile">Connection the viewer is on</label>
+      <select id="profile"></select>
+      <div class="hint" id="profileHint"></div>
+      <label>Audio processing (what call apps apply)</label>
+      <div class="check"><input type="checkbox" id="ns" checked><span>Noise suppression</span></div>
+      <div class="check"><input type="checkbox" id="ec" checked><span>Echo cancellation</span></div>
+      <div class="check"><input type="checkbox" id="agc" checked><span>Auto gain control</span></div>
+      <div class="hint">Turn noise suppression off to hear what your room really sounds like.</div>
+    </section>
+
+    <section class="card">
+      <h2>Test length</h2>
+      <label for="dur">Seconds</label>
+      <input type="number" id="dur" min="5" max="600" step="5" value="30">
+      <div class="chips" id="durChips"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Live</h2>
+      <div class="tiles">
+        <div class="tile"><video id="preview" class="mirror" autoplay muted playsinline></video><span class="tag">You (your view, mirrored)</span><div class="empty" id="previewEmpty">Camera is off</div></div>
+        <div class="tile"><video id="remoteLive" autoplay muted playsinline></video><span class="tag">What they see (live during test)</span><div class="empty" id="remoteEmpty">Starts when you record</div></div>
+      </div>
+      <div class="meter"><div class="fill" id="meterFill"></div><div class="floor" id="meterFloor" title="Background noise level"></div></div>
+      <div class="readouts">
+        <span>Mic level: <b id="lvl">–</b></span>
+        <span>Background noise: <b id="floor">–</b> <span class="badge" id="floorBadge">–</span></span>
+      </div>
+      <div class="hint">Stay quiet for a few seconds to read your background noise. The white line on the meter marks it.</div>
+    </section>
+
+    <section class="card">
+      <h2>Record</h2>
+      <div class="recbar">
+        <button class="rec" id="recBtn" disabled>● Record test</button>
+        <div class="progress"><div id="prog"></div></div>
+        <span class="timer" id="timer">0:00 / 0:30</span>
+      </div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="card" id="playCard" hidden>
+      <h2>Playback</h2>
+      <video id="player" controls playsinline></video>
+      <div class="row">
+        <div class="seg">
+          <button id="abRemote" class="on">What they see &amp; hear</button>
+          <button id="abRaw">Your original input</button>
+        </div>
+        <button id="dlRemote">Download (what they see)</button>
+        <button id="dlRaw">Download (original)</button>
+      </div>
+      <div class="summary" id="summary"></div>
+    </section>
+  </div>
+</main>
+<div class="countdown" id="countdown"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// Approximate figures for what Teams/Zoom send a remote viewer on each kind of connection.
+const PROFILES = {
+  best:    { name: 'Excellent (wired / fibre)',   videoKbps: 2500, height: 720, fps: 30, audioKbps: 64, hint: 'HD video and full-quality voice. Best case.' },
+  typical: { name: 'Typical home Wi-Fi',          videoKbps: 1000, height: 540, fps: 30, audioKbps: 40, hint: 'What most people on a call will see.' },
+  weak:    { name: 'Weak / busy Wi-Fi',           videoKbps: 400,  height: 360, fps: 20, audioKbps: 24, hint: 'Softer image. Background noise is harder to tell apart from your voice.' },
+  poor:    { name: 'Poor (mobile hotspot, VPN)',  videoKbps: 150,  height: 240, fps: 12, audioKbps: 12, hint: 'Worst case: blocky video, narrow-band "phone" voice.' },
+};
+
+let localStream = null, audioCtx = null, meterSrc = null, analyser = null, meterRAF = 0;
+let levelHist = [];          // {t, db} for the last few seconds (live noise floor)
+let recDbs = null;           // every level sample during a recording
+let recording = false, stopRequested = false;
+let urls = { remote: null, raw: null }, blobs = { remote: null, raw: null }, ext = 'webm';
+
+// ---------- setup ----------
+for (const [k, p] of Object.entries(PROFILES)) $('profile').add(new Option(p.name, k));
+$('profile').value = 'typical';
+const showHint = () => {
+  const p = PROFILES[$('profile').value];
+  $('profileHint').textContent = `${p.hint} (${p.height}p @ ${p.fps} fps, ${p.videoKbps} kbps video, ${p.audioKbps} kbps audio)`;
+};
+$('profile').onchange = showHint; showHint();
+
+[15, 30, 60, 90, 120].forEach(s => {
+  const b = document.createElement('button');
+  b.textContent = s < 60 ? `${s}s` : `${s / 60 % 1 ? s / 60 : s / 60} min`.replace('1.5 min', '1½ min');
+  b.onclick = () => { $('dur').value = s; syncDur(); };
+  $('durChips').append(b);
+});
+function syncDur() {
+  const v = clampDur();
+  [...$('durChips').children].forEach((b, i) => b.classList.toggle('on', [15, 30, 60, 90, 120][i] === v));
+  if (!recording) $('timer').textContent = `0:00 / ${fmt(v)}`;
+}
+$('dur').oninput = syncDur; syncDur();
+function clampDur() { return Math.min(600, Math.max(5, Math.round(+$('dur').value || 30))); }
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+if (!('setSinkId' in HTMLMediaElement.prototype)) {
+  $('spk').disabled = true;
+  $('spk').options[0].text = 'System default (browser cannot switch)';
+}
+
+// ---------- devices ----------
+function constraints() {
+  const cam = $('cam').value, mic = $('mic').value, h = +$('res').value;
+  return {
+    video: cam === 'none' ? false : {
+      deviceId: cam ? { exact: cam } : undefined,
+      height: { ideal: h }, width: { ideal: Math.round(h * 16 / 9) }, frameRate: { ideal: 30 },
+    },
+    audio: {
+      deviceId: mic ? { exact: mic } : undefined,
+      noiseSuppression: $('ns').checked, echoCancellation: $('ec').checked, autoGainControl: $('agc').checked,
+    },
+  };
+}
+
+async function openDevices() {
+  $('err').textContent = '';
+  if (localStream) localStream.getTracks().forEach(t => t.stop());
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia(constraints());
+  } catch (e) {
+    localStream = null;
+    $('err').textContent = `Couldn't open the device: ${e.message || e.name}. Another app (Teams, Zoom) may be using it. Close that app, or pick a different device.`;
+    $('recBtn').disabled = true;
+    return;
+  }
+  $('preview').srcObject = localStream;
+  $('previewEmpty').style.display = localStream.getVideoTracks().length ? 'none' : 'flex';
+  $('startBtn').textContent = 'Restart devices';
+  $('recBtn').disabled = false;
+  await listDevices();
+  startMeter(localStream);
+}
+
+async function listDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const fill = (sel, kind, first, extra) => {
+    const cur = sel.value;
+    sel.innerHTML = '';
+    sel.add(new Option(first, ''));
+    if (extra) sel.add(new Option(extra[1], extra[0]));
+    devs.filter(d => d.kind === kind && d.deviceId !== 'default' && d.deviceId !== 'communications')
+        .forEach((d, i) => sel.add(new Option(d.label || `${kind} ${i + 1}`, d.deviceId)));
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  };
+  fill($('cam'), 'videoinput', 'Default camera', ['none', 'No camera (audio only)']);
+  fill($('mic'), 'audioinput', 'Default microphone');
+  if (!$('spk').disabled) fill($('spk'), 'audiooutput', 'System default');
+}
+navigator.mediaDevices.addEventListener('devicechange', () => localStream && listDevices());
+
+$('startBtn').onclick = openDevices;
+['cam', 'mic', 'res', 'ns', 'ec', 'agc'].forEach(id => $(id).addEventListener('change', () => localStream && !recording && openDevices()));
+$('spk').onchange = () => $('player').setSinkId?.($('spk').value).catch(e => $('err').textContent = e.message);
+
+// ---------- level meter & noise floor ----------
+const dbToPct = db => Math.max(0, Math.min(100, (db + 80) / 80 * 100));   // -80 dBFS..0 dBFS -> 0..100 %
+const percentile = (arr, p) => { if (!arr.length) return -100; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+
+function startMeter(stream) {
+  if (!stream.getAudioTracks().length) return;
+  audioCtx ??= new AudioContext();
+  audioCtx.resume();
+  meterSrc?.disconnect();
+  meterSrc = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  meterSrc.connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  let smooth = -100, lastText = 0;
+  levelHist = [];
+  cancelAnimationFrame(meterRAF);
+  const tick = () => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += v * v;
+    const rms = Math.sqrt(sum / buf.length);
+    const db = rms > 0 ? Math.max(-100, 20 * Math.log10(rms)) : -100;
+    const now = performance.now();
+    levelHist.push({ t: now, db });
+    while (levelHist.length && now - levelHist[0].t > 6000) levelHist.shift();
+    if (recDbs) recDbs.push(db);
+    smooth = db > smooth ? db : smooth * 0.9 + db * 0.1;          // fast attack, slow release
+    $('meterFill').style.width = dbToPct(smooth) + '%';
+    if (now - lastText > 250) {
+      lastText = now;
+      const floor = percentile(levelHist.map(h => h.db), 0.1);
+      $('meterFloor').style.left = dbToPct(floor) + '%';
+      $('lvl').textContent = `${smooth.toFixed(0)} dBFS`;
+      $('floor').textContent = `${floor.toFixed(0)} dBFS`;
+      setBadge($('floorBadge'), rateNoiseFloor(floor));
+    }
+    meterRAF = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function setBadge(el, r) { el.textContent = r.label || '–'; el.className = 'badge ' + (r.level || ''); }
+
+// Rate the background-noise level (dBFS: 0 = loudest possible, -100 = silence).
+// Returns { label: 'text shown to user', level: 'good' | 'warn' | 'bad' }.
+function rateNoiseFloor(db) {
+  // TODO(human): choose the thresholds that turn a noise-floor reading into a verdict.
+  return { label: '', level: '' };
+}
+
+// ---------- loopback "call" ----------
+async function makeLoopback(stream, prof) {
+  const pc1 = new RTCPeerConnection(), pc2 = new RTCPeerConnection();
+  pc1.onicecandidate = e => e.candidate && pc2.addIceCandidate(e.candidate).catch(() => {});
+  pc2.onicecandidate = e => e.candidate && pc1.addIceCandidate(e.candidate).catch(() => {});
+  const remote = new MediaStream();
+  const want = stream.getTracks().length;
+  const gotTracks = new Promise(res => pc2.ontrack = e => { remote.addTrack(e.track); if (remote.getTracks().length === want) res(); });
+  stream.getTracks().forEach(t => pc1.addTrack(t, stream));
+  const offer = await pc1.createOffer();
+  await pc1.setLocalDescription(offer); await pc2.setRemoteDescription(offer);
+  const answer = await pc2.createAnswer();
+  await pc2.setLocalDescription(answer); await pc1.setRemoteDescription(answer);
+  for (const s of pc1.getSenders()) {
+    if (!s.track) continue;
+    const p = s.getParameters();
+    if (!p.encodings?.length) p.encodings = [{}];
+    const enc = p.encodings[0];
+    if (s.track.kind === 'video') {
+      enc.maxBitrate = prof.videoKbps * 1000;
+      enc.maxFramerate = prof.fps;
+      enc.scaleResolutionDownBy = Math.max(1, (s.track.getSettings().height || 720) / prof.height);
+    } else {
+      enc.maxBitrate = prof.audioKbps * 1000;
+    }
+    try { await s.setParameters(p); } catch (e) { console.warn('setParameters failed', e); }
+  }
+  await gotTracks;
+  return { pc1, pc2, remote };
+}
+
+async function readStats(pc, prev) {
+  const st = await pc.getStats(), now = performance.now(), o = { t: now };
+  st.forEach(r => {
+    if (r.type !== 'inbound-rtp') return;
+    if (r.kind === 'video') Object.assign(o, { w: r.frameWidth, h: r.frameHeight, fps: r.framesPerSecond, vB: r.bytesReceived });
+    if (r.kind === 'audio') o.aB = r.bytesReceived;
+  });
+  if (prev) {
+    const dt = (now - prev.t) / 1000;
+    o.vKbps = o.vB != null ? (o.vB - prev.vB) * 8 / 1000 / dt : null;
+    o.aKbps = o.aB != null ? (o.aB - prev.aB) * 8 / 1000 / dt : null;
+  }
+  return o;
+}
+
+// ---------- recording ----------
+function pickMime() {
+  return ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    .find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+function makeRecorder(stream, mime) {
+  const r = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
+  const chunks = [];
+  r.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(res => r.onstop = () => res(new Blob(chunks, { type: r.mimeType || mime || 'video/webm' })));
+  return { r, done };
+}
+
+async function countdown(n) {
+  const el = $('countdown');
+  el.style.display = 'flex';
+  for (let i = n; i > 0; i--) { el.textContent = i; await new Promise(r => setTimeout(r, 1000)); }
+  el.style.display = 'none';
+}
+
+function lockUi(on) {
+  recording = on;
+  ['startBtn', 'cam', 'mic', 'res', 'ns', 'ec', 'agc', 'profile', 'dur'].forEach(id => $(id).disabled = on);
+  [...$('durChips').children].forEach(b => b.disabled = on);
+  $('recBtn').textContent = on ? '■ Stop' : '● Record test';
+  $('recBtn').classList.toggle('rec', true);
+}
+
+$('recBtn').onclick = () => recording ? (stopRequested = true) : record();
+
+async function record() {
+  if (!localStream) return;
+  const prof = PROFILES[$('profile').value], secs = clampDur();
+  lockUi(true); stopRequested = false;
+  $('recBtn').disabled = true;
+  $('stats').textContent = 'Connecting test call…';
+  let call;
+  try {
+    call = await makeLoopback(localStream, prof);
+  } catch (e) {
+    $('stats').textContent = 'Could not start the test call: ' + e.message;
+    lockUi(false); $('recBtn').disabled = false; return;
+  }
+  $('remoteLive').srcObject = call.remote;
+  $('remoteEmpty').style.display = call.remote.getVideoTracks().length ? 'none' : 'flex';
+  if (!call.remote.getVideoTracks().length) $('remoteEmpty').textContent = 'Audio only';
+  $('stats').textContent = 'Get ready… (the call engine is warming up, like a real call does)';
+  await countdown(3);
+  $('recBtn').disabled = false;
+
+  const mime = pickMime();
+  ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  const recRemote = makeRecorder(call.remote, mime), recRaw = makeRecorder(localStream, mime);
+  recRemote.r.start(1000); recRaw.r.start(1000);
+  recDbs = [];
+  const t0 = performance.now(), samples = [];
+  let prev = await readStats(call.pc2);
+
+  while (!stopRequested) {
+    await new Promise(r => setTimeout(r, 500));
+    const el = (performance.now() - t0) / 1000;
+    $('prog').style.width = Math.min(100, el / secs * 100) + '%';
+    $('timer').textContent = `${fmt(el)} / ${fmt(secs)}`;
+    const s = await readStats(call.pc2, prev);
+    if (s.t - prev.t >= 1000) {
+      prev = s; samples.push(s);
+      $('stats').textContent = s.w
+        ? `They receive: ${s.w}×${s.h} · ${Math.round(s.fps || 0)} fps · ${Math.round(s.vKbps)} kbps video · ${Math.round(s.aKbps)} kbps audio`
+        : `They receive: audio only · ${Math.round(s.aKbps)} kbps`;
+    }
+    if (el >= secs) break;
+  }
+
+  recRemote.r.stop(); recRaw.r.stop();
+  const [bRemote, bRaw] = await Promise.all([recRemote.done, recRaw.done]);
+  call.pc1.close(); call.pc2.close();
+  $('remoteLive').srcObject = null;
+  $('remoteEmpty').style.display = 'flex'; $('remoteEmpty').textContent = 'Starts when you record';
+  const dbs = recDbs; recDbs = null;
+  lockUi(false);
+  $('prog').style.width = '0'; syncDur();
+  $('stats').textContent = '';
+  showPlayback(bRemote, bRaw, samples, dbs, prof);
+}
+
+// ---------- playback ----------
+let abMode = 'remote';
+function showPlayback(bRemote, bRaw, samples, dbs, prof) {
+  Object.values(urls).forEach(u => u && URL.revokeObjectURL(u));
+  blobs = { remote: bRemote, raw: bRaw };
+  urls = { remote: URL.createObjectURL(bRemote), raw: URL.createObjectURL(bRaw) };
+  abMode = 'remote';
+  $('player').src = urls.remote;
+  $('abRemote').classList.add('on'); $('abRaw').classList.remove('on');
+  if ($('spk').value) $('player').setSinkId?.($('spk').value).catch(() => {});
+  $('playCard').hidden = false;
+  $('playCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('player').play().catch(() => {});
+
+  const avg = k => { const v = samples.map(s => s[k]).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const last = samples.filter(s => s.w).at(-1);
+  const floor = percentile(dbs, 0.1), voice = percentile(dbs, 0.95), rating = rateNoiseFloor(floor);
+  const snr = voice - floor;
+  const cell = (t, v, cls = '') => `<div><small>${t}</small><span class="${cls}">${v}</span></div>`;
+  $('summary').innerHTML =
+    cell('Connection', prof.name) +
+    (last ? cell('Video they got', `${last.w}×${last.h} @ ${Math.round(avg('fps') || 0)} fps`) : cell('Video', 'Audio only')) +
+    cell('Avg video bitrate', avg('vKbps') != null ? `${Math.round(avg('vKbps'))} kbps` : '–') +
+    cell('Avg audio bitrate', avg('aKbps') != null ? `${Math.round(avg('aKbps'))} kbps` : '–') +
+    cell('Background noise', `${floor.toFixed(0)} dBFS ${rating.label ? `<span class="badge ${rating.level}">${rating.label}</span>` : ''}`) +
+    cell('Voice vs. background', `${snr.toFixed(0)} dB ${snr >= 30 ? '(clear)' : snr >= 20 ? '(OK)' : '(voice gets lost)'}`);
+}
+
+function setAB(mode) {
+  if (mode === abMode || !urls[mode]) return;
+  const p = $('player'), t = p.currentTime, playing = !p.paused;
+  abMode = mode;
+  p.src = urls[mode];
+  p.addEventListener('loadedmetadata', () => { p.currentTime = t; if (playing) p.play().catch(() => {}); }, { once: true });
+  $('abRemote').classList.toggle('on', mode === 'remote');
+  $('abRaw').classList.toggle('on', mode === 'raw');
+}
+$('abRemote').onclick = () => setAB('remote');
+$('abRaw').onclick = () => setAB('raw');
+
+function download(kind) {
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  a.href = urls[kind];
+  a.download = `call-check-${kind === 'remote' ? 'what-they-see' : 'original'}-${stamp}.${ext}`;
+  a.click();
+}
+$('dlRemote').onclick = () => download('remote');
+$('dlRaw').onclick = () => download('raw');
+</script>
+</body>
+</html>
